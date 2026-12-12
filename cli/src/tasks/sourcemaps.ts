@@ -11,14 +11,17 @@ function walkDirectory(dirPath: string) {
     if (existsSync(targetFile) && lstatSync(targetFile).isDirectory()) {
       walkDirectory(targetFile);
     } else {
-      const mapFile = join(dirPath, `${file}.map`);
+      const mapName = `${file}.map`;
+      const mapFile = join(dirPath, mapName);
       if ((extname(file) === '.js' || extname(file) === '.css') && existsSync(mapFile)) {
         const bufMap = readFileSync(mapFile).toString('base64');
         const bufFile = readFileSync(targetFile, 'utf8');
-        const result = bufFile.replace(
-          `sourceMappingURL=${file}.map`,
-          'sourceMappingURL=data:application/json;charset=utf-8;base64,' + bufMap,
-        );
+        const inlineURL = 'sourceMappingURL=data:application/json;charset=utf-8;base64,' + bufMap;
+        const relativeMap = /sourceMappingURL=\.\/([^\r\n*]+\.map)(?=(?:[ \t]*\*\/)?\s*$)/;
+        const result =
+          bufFile.match(relativeMap)?.[1] === mapName
+            ? bufFile.replace(relativeMap, inlineURL)
+            : bufFile.replace(`sourceMappingURL=${mapName}`, inlineURL);
         writeFileSync(targetFile, result);
         unlinkSync(mapFile);
       }
